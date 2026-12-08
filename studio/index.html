@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Magazine Layout Studio</title>
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ TOP TOOLBAR ============ -->
+<header id="toolbar">
+  <div class="tb-row">
+    <span class="brand">Magazine Layout Studio</span>
+    <label class="tb-label">Issue name
+      <input type="text" id="issue-name" value="Untitled Issue" size="18">
+    </label>
+    <span class="tb-sep"></span>
+    <button id="btn-add-text" title="Add a text box">+ Text</button>
+    <button id="btn-add-headline" title="Add a headline">+ Headline</button>
+    <button id="btn-add-image" title="Add a picture box">+ Picture</button>
+    <button id="btn-add-video" title="Add a video box">+ Video</button>
+    <span class="tb-sep"></span>
+    <label class="tb-label">Page background
+      <input type="color" id="page-bg" value="#ffffff">
+    </label>
+    <button id="btn-guides" class="toggled" title="Show or hide the bleed, trim and safe-zone guides">Guides: On</button>
+    <span class="tb-sep"></span>
+    <span class="tb-label">Zoom</span>
+    <button id="zoom-out" title="Zoom out">−</button>
+    <span id="zoom-label">100%</span>
+    <button id="zoom-in" title="Zoom in">+</button>
+    <button id="zoom-fit" title="Fit page to window">Fit</button>
+  </div>
+  <div class="tb-row">
+    <span class="tb-label">Save / Open</span>
+    <button id="btn-save" title="Save this issue in the browser">Save</button>
+    <select id="saved-list" title="Saved issues"></select>
+    <button id="btn-load" title="Open the selected saved issue">Open</button>
+    <button id="btn-delete-saved" title="Delete the selected saved issue">Delete saved</button>
+    <span class="tb-sep"></span>
+    <button id="btn-download" title="Download this issue as a JSON file">Download issue</button>
+    <button id="btn-upload" title="Load an issue from a JSON file">Upload issue</button>
+    <span class="tb-sep"></span>
+    <button id="btn-preview" title="See each page exactly as it will come out">Preview</button>
+    <button id="btn-export" class="primary" title="Print / save as PDF — one magazine page per printed page">Export PDF</button>
+    <button id="btn-export-bleed" class="primary" title="Print / save as PDF on 8.75 x 11.25 in sheets with bleed and crop marks">Export PDF + bleed &amp; marks</button>
+    <span id="status" class="status"></span>
+  </div>
+  <!-- Text formatting row: applies to the selected text or headline box -->
+  <div class="tb-row" id="format-row">
+    <span class="tb-label">Text</span>
+    <select id="fmt-font" title="Font">
+      <option>Arial</option>
+      <option>Georgia</option>
+      <option>Times New Roman</option>
+      <option>Verdana</option>
+      <option>Trebuchet MS</option>
+      <option>Impact</option>
+      <option>Courier New</option>
+      <option>Helvetica</option>
+    </select>
+    <label class="tb-label">Size
+      <input type="number" id="fmt-size" min="6" max="200" value="16" style="width:64px">
+    </label>
+    <button id="fmt-bold" title="Bold"><b>B</b></button>
+    <button id="fmt-italic" title="Italic"><i>I</i></button>
+    <label class="tb-label">Color
+      <input type="color" id="fmt-color" value="#111111">
+    </label>
+    <span class="tb-label">Align</span>
+    <button data-align="left" class="fmt-align" title="Align left">Left</button>
+    <button data-align="center" class="fmt-align" title="Align center">Center</button>
+    <button data-align="right" class="fmt-align" title="Align right">Right</button>
+    <span class="tb-sep"></span>
+    <button id="btn-front" title="Bring selected box to front">Bring to front</button>
+    <button id="btn-back" title="Send selected box to back">Send to back</button>
+    <button id="btn-replace-image" title="Pick a different picture for the selected picture box">Replace picture</button>
+    <button id="btn-edit-video" title="Change the video link on the selected video box">Edit video link</button>
+    <button id="btn-delete-el" class="danger" title="Delete the selected box (or press Delete)">Delete box</button>
+  </div>
+  <!-- Picture enhancement row: shown while a picture box with a picture is selected -->
+  <div class="tb-row" id="enhance-row" style="display:none">
+    <span class="tb-label">Enhance picture</span>
+    <button id="enh-auto" title="Work out good settings from the picture itself">Auto enhance</button>
+    <label class="tb-label">Brightness
+      <input type="range" id="enh-brightness" min="0" max="200" value="100">
+      <span id="enh-brightness-val" class="enh-val">100</span>
+    </label>
+    <label class="tb-label">Contrast
+      <input type="range" id="enh-contrast" min="0" max="200" value="100">
+      <span id="enh-contrast-val" class="enh-val">100</span>
+    </label>
+    <label class="tb-label">Saturation
+      <input type="range" id="enh-saturation" min="0" max="200" value="100">
+      <span id="enh-saturation-val" class="enh-val">100</span>
+    </label>
+    <label class="tb-label">Sharpness
+      <input type="range" id="enh-sharpness" min="0" max="100" value="0">
+      <span id="enh-sharpness-val" class="enh-val">0</span>
+    </label>
+    <button id="enh-apply" class="primary" title="Bake these settings into the picture — this is what saves and prints">Apply</button>
+    <button id="enh-reset" title="Put the picture back to exactly how it was loaded">Reset</button>
+    <button id="enh-hold" title="Press and hold to see the picture before any enhancement">Hold to see original</button>
+    <span class="enh-note">Brightness, contrast and saturation preview live. Sharpness shows after Apply.</span>
+  </div>
+</header>
+
+<div id="main">
+  <!-- ============ PAGE LIST / STRIP ============ -->
+  <aside id="page-panel">
+    <div class="panel-head">Pages</div>
+    <div id="page-list"></div>
+    <button id="btn-add-page" class="wide">+ Add page</button>
+  </aside>
+
+  <!-- ============ CANVAS ============ -->
+  <div id="canvas-wrap">
+    <div id="page-scaler">
+      <div id="page"></div>
+    </div>
+  </div>
+</div>
+
+<p id="hint">Click a box to select it. Drag to move, drag the blue corner to resize. Double-click text to type. Double-click a video box to play it, click away to move it again. Guides: the shaded ring is the bleed, the red line is the trim edge, the green dashed line is the safe zone — keep important words and faces inside it.</p>
+
+<!-- ============ FULL-SCREEN PREVIEW ============ -->
+<div id="preview-root">
+  <div id="preview-bar">
+    <span class="brand">Preview</span>
+    <button id="pv-prev" title="Previous page">← Prev</button>
+    <span id="pv-counter">Page 1 of 1</span>
+    <button id="pv-next" title="Next page">Next →</button>
+    <span class="tb-sep"></span>
+    <span class="tb-label">Zoom</span>
+    <button data-pvz="fit" title="Fit the page to the window">Fit</button>
+    <button data-pvz="0.5" title="Half size">50%</button>
+    <button data-pvz="1" title="True size — 96 pixels per inch, best for checking sharpness">100%</button>
+    <button data-pvz="1.5" title="One and a half times size">150%</button>
+    <span class="pv-note">Digital edition view — video boxes play live here. In print, each video box becomes its labeled frame.</span>
+    <button id="pv-exit" class="danger" title="Back to the editor">Exit preview</button>
+  </div>
+  <div id="preview-scroll">
+    <div id="preview-scaler"></div>
+  </div>
+</div>
+
+<!-- Print-only root: filled in right before printing -->
+<div id="print-root"></div>
+
+<input type="file" id="image-input" accept="image/*" hidden>
+<input type="file" id="json-input" accept="application/json,.json" hidden>
+
+<script src="app.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function (err) {
+      console.warn("Service worker registration failed:", err);
+    });
+  });
+}
+</script>
+</body>
+</html>

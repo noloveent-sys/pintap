@@ -1,0 +1,249 @@
+/* Magazine Layout Studio — version 2 styles */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #232327;
+  color: #eee;
+}
+
+/* ---------- Toolbar ---------- */
+#toolbar {
+  background: #17171a;
+  border-bottom: 1px solid #3a3a40;
+  padding: 6px 10px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.tb-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 3px 0;
+}
+.brand { font-weight: bold; font-size: 15px; margin-right: 8px; }
+.tb-label { font-size: 12px; color: #bbb; display: inline-flex; align-items: center; gap: 4px; }
+.tb-sep { width: 1px; height: 20px; background: #3a3a40; margin: 0 4px; }
+.status { font-size: 12px; color: #9fd49f; margin-left: 8px; }
+
+#toolbar button, #page-panel button, #preview-bar button {
+  background: #2e2e34;
+  color: #eee;
+  border: 1px solid #4a4a52;
+  border-radius: 5px;
+  padding: 5px 10px;
+  cursor: pointer;
+  font-size: 13px;
+}
+#toolbar button:hover, #page-panel button:hover, #preview-bar button:hover { background: #3c3c44; }
+#toolbar button.primary, #preview-bar button.primary { background: #1f6f43; border-color: #2c9459; }
+#toolbar button.primary:hover, #preview-bar button.primary:hover { background: #278552; }
+#toolbar button.danger, #preview-bar button.danger { background: #6e2222; border-color: #94402c; }
+#toolbar button.toggled { background: #1f4d6e; border-color: #2c6e94; }
+#toolbar button:disabled, #preview-bar button:disabled { opacity: 0.4; cursor: default; }
+#toolbar input[type="text"], #toolbar input[type="number"], #toolbar select {
+  background: #2e2e34; color: #eee; border: 1px solid #4a4a52; border-radius: 5px; padding: 4px 6px; font-size: 13px;
+}
+#toolbar input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid #4a4a52; border-radius: 5px; background: none; cursor: pointer; }
+#zoom-label { font-size: 12px; min-width: 38px; text-align: center; }
+
+/* ---------- Enhance row ---------- */
+#enhance-row input[type="range"] { width: 92px; accent-color: #4da3ff; }
+.enh-val { font-size: 12px; color: #eee; min-width: 26px; }
+.enh-note { font-size: 11px; color: #999; }
+
+/* ---------- Layout ---------- */
+#main { display: flex; align-items: stretch; }
+
+/* ---------- Page list panel ---------- */
+#page-panel {
+  width: 150px;
+  flex: 0 0 150px;
+  background: #1b1b1f;
+  border-right: 1px solid #3a3a40;
+  padding: 8px;
+}
+.panel-head { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #999; margin-bottom: 8px; }
+.page-item {
+  background: #2a2a30;
+  border: 1px solid #44444c;
+  border-radius: 6px;
+  padding: 6px;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.page-item.current { border-color: #4da3ff; background: #26313d; }
+.page-item .pname { font-size: 13px; margin-bottom: 5px; }
+.page-item .prow { display: flex; gap: 4px; }
+.page-item .prow button { padding: 2px 6px; font-size: 12px; flex: 1; }
+#page-panel button.wide { width: 100%; margin-top: 2px; }
+
+/* ---------- Canvas / page ---------- */
+#canvas-wrap {
+  flex: 1;
+  overflow: auto;
+  padding: 28px;
+  min-height: 70vh;
+}
+#page-scaler { margin: 0 auto; position: relative; }
+#page {
+  position: absolute;
+  top: 0; left: 0;
+  background: #fff;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.6);
+  overflow: hidden;   /* clips artwork at the bleed edge */
+  transform-origin: top left;
+}
+
+/* ---------- Print guides (editor only, never print) ---------- */
+.guide { position: absolute; pointer-events: none; z-index: 40; }
+.guide-bleed-shade { box-shadow: inset 0 0 0 12px rgba(230, 40, 40, 0.12); }
+.guide-trim { border: 1.5px solid rgba(230, 40, 40, 0.9); }
+.guide-safe { border: 1.5px dashed rgba(0, 150, 90, 0.85); }
+.guide-label {
+  position: absolute; top: 2px; left: 4px;
+  font-size: 10px; font-weight: bold;
+  padding: 1px 5px; border-radius: 3px; color: #fff;
+}
+.guide-trim .guide-label { background: rgba(230, 40, 40, 0.9); }
+.guide-safe .guide-label { background: rgba(0, 150, 90, 0.9); }
+
+/* ---------- Elements on the page ---------- */
+.el {
+  position: absolute;
+  cursor: move;
+}
+.el.selected { outline: 2px solid #4da3ff; outline-offset: 0; }
+.el-text {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  overflow: hidden;
+  padding: 4px;
+  line-height: 1.25;
+}
+.el-text[contenteditable="true"] { cursor: text; outline: 2px dashed #4da3ff; }
+.el-image img {
+  width: 100%; height: 100%;
+  object-fit: cover;       /* picture fills the box, cropped to fit */
+  display: block;
+  pointer-events: none;    /* drags land on the box, not the image */
+}
+.el-image .img-empty {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  background: #ddd; color: #666; font-size: 14px; text-align: center; padding: 8px;
+}
+.el-video { background: #000; }
+.el-video iframe { width: 100%; height: 100%; border: 0; display: block; }
+.el-video .video-overlay {
+  position: absolute; inset: 0;
+  background: transparent;
+  cursor: move;
+}
+.el-video.live .video-overlay { display: none; }
+.el-video .video-tag {
+  position: absolute; left: 0; top: 0;
+  background: rgba(0,0,0,0.65); color: #fff;
+  font-size: 11px; padding: 2px 7px;
+  pointer-events: none;
+}
+.resize-handle {
+  position: absolute;
+  right: -8px; bottom: -8px;
+  width: 16px; height: 16px;
+  background: #4da3ff;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  cursor: nwse-resize;
+  display: none;
+  z-index: 5;
+}
+.el.selected .resize-handle { display: block; }
+
+#hint { font-size: 12px; color: #888; text-align: center; padding: 4px 10px 14px; margin: 0; }
+
+/* ---------- Output elements (shared by PDF export and Preview) ---------- */
+.print-el { position: absolute; }
+.print-text { white-space: pre-wrap; word-wrap: break-word; overflow: hidden; padding: 4px; line-height: 1.25; }
+.print-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.print-el iframe { width: 100%; height: 100%; border: 0; display: block; }
+.print-video {
+  width: 100%; height: 100%;
+  border: 2px solid #333;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; padding: 12px;
+  color: #111; background: #f4f4f4;
+}
+.print-video .pv-title { font-size: 16pt; font-weight: bold; margin-bottom: 8px; }
+.print-video .pv-url { font-size: 10pt; word-break: break-all; }
+.crop-mark { position: absolute; background: #000; }
+
+/* ---------- Full-screen preview ---------- */
+#preview-root {
+  position: fixed; inset: 0;
+  background: #151517;
+  z-index: 300;
+  display: none;
+  flex-direction: column;
+}
+#preview-root.open { display: flex; }
+#preview-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  background: #17171a;
+  border-bottom: 1px solid #3a3a40;
+  padding: 8px 10px;
+}
+#pv-counter { font-size: 13px; min-width: 92px; text-align: center; }
+.pv-note { font-size: 12px; color: #bbb; margin-left: 6px; }
+#preview-scroll { flex: 1; overflow: auto; padding: 24px; }
+#preview-scaler { margin: 0 auto; position: relative; }
+.preview-page {
+  position: absolute;
+  top: 0; left: 0;
+  width: 816px; height: 1056px;   /* trim size — the bleed is not part of the finished page */
+  overflow: hidden;
+  transform-origin: top left;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.6);
+}
+
+/* ---------- Print / PDF export ---------- */
+#print-root { display: none; }
+
+@page {
+  size: Letter;   /* 8.5 x 11 in — plain export */
+  margin: 0;
+}
+@page bleedpage {
+  size: 8.75in 11.25in;   /* page plus 0.125 in bleed on all sides */
+  margin: 0;
+}
+
+@media print {
+  #toolbar, #main, #hint, #preview-root { display: none !important; }
+  body { background: #fff; }
+  #print-root { display: block; }
+  .print-page {
+    position: relative;
+    width: 8.5in;
+    height: 11in;
+    overflow: hidden;
+    page-break-after: always;
+    break-after: page;
+  }
+  .print-page-bleed {
+    position: relative;
+    width: 8.75in;
+    height: 11.25in;
+    overflow: hidden;
+    page: bleedpage;
+    page-break-after: always;
+    break-after: page;
+  }
+  .print-page:last-child, .print-page-bleed:last-child { page-break-after: auto; break-after: auto; }
+}
