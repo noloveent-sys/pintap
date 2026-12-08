@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Put It In Tha Air Magazine — Viewer Demo</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- Backdrop wordmark treatment -->
+  <div class="backdrop" aria-hidden="true">
+    <div class="backdrop-word backdrop-word-top">PUT IT IN THA AIR</div>
+    <div class="backdrop-word backdrop-word-big">MAGAZINE</div>
+    <div class="spotlight"></div>
+  </div>
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">PUT IT IN THA AIR</span>
+      <span class="brand-sub">MAGAZINE &middot; VOL. 1</span>
+    </div>
+
+    <div class="tier-switcher">
+      <span class="demo-chip">DEMO ONLY</span>
+      <span class="tier-label">Preview as:</span>
+      <div class="tier-buttons" role="group" aria-label="Tier preview switcher">
+        <button type="button" class="tier-btn" data-tier="t1">Tier 1 &mdash; cover only</button>
+        <button type="button" class="tier-btn" data-tier="t2">Tier 2 &mdash; first 5 pages</button>
+        <button type="button" class="tier-btn active" data-tier="king">King &mdash; full magazine</button>
+      </div>
+      <span class="tier-status" id="tierStatus">King &mdash; every page unlocked</span>
+    </div>
+  </header>
+
+  <!-- Stage -->
+  <main class="stage">
+    <button type="button" class="nav-arrow nav-prev" id="btnPrev" aria-label="Previous page">&#8249;</button>
+
+    <div class="book-wrap">
+      <div class="book" id="book">
+        <!-- Static pages underneath -->
+        <div class="page page-left" id="pageLeft">
+          <img id="imgLeft" alt="Left magazine page">
+          <div class="spine-shade spine-shade-left"></div>
+        </div>
+        <div class="page page-right" id="pageRight">
+          <img id="imgRight" alt="Right magazine page">
+          <div class="spine-shade spine-shade-right"></div>
+        </div>
+
+        <!-- Cast shadow that sweeps while a page turns -->
+        <div class="cast-shadow" id="castShadow"></div>
+
+        <!-- The turning leaf -->
+        <div class="leaf" id="leaf" hidden>
+          <div class="face face-front">
+            <img id="leafFrontImg" alt="">
+            <div class="leaf-shade" id="leafFrontShade"></div>
+          </div>
+          <div class="face face-back">
+            <img id="leafBackImg" alt="">
+            <div class="leaf-shade" id="leafBackShade"></div>
+          </div>
+        </div>
+
+        <!-- Click zones for page-edge flipping -->
+        <div class="click-zone click-zone-left" id="zoneLeft" title="Previous"></div>
+        <div class="click-zone click-zone-right" id="zoneRight" title="Next"></div>
+
+        <!-- Locked overlay -->
+        <div class="locked-overlay" id="lockedOverlay" hidden>
+          <div class="locked-card">
+            <svg class="lock-icon" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="10" rx="2"></rect>
+              <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+            </svg>
+            <div class="locked-title" id="lockedTitle">This is where your preview ends</div>
+            <div class="locked-text" id="lockedText">Unlock the full magazine &mdash; King members read every page.</div>
+            <button type="button" class="locked-close" id="lockedClose">Keep reading</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button type="button" class="nav-arrow nav-next" id="btnNext" aria-label="Next page">&#8250;</button>
+  </main>
+
+  <!-- Bottom bar -->
+  <footer class="bottombar">
+    <span class="page-counter" id="pageCounter">Cover</span>
+    <span class="hint">Click a page edge or use the arrow keys to turn the page</span>
+  </footer>
+
+<script src="app.js"></script>
+</body>
+</html>

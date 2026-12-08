@@ -1,0 +1,390 @@
+/* Put It In Tha Air Magazine — flip viewer demo
+   Deep black + gold, clean and premium. No external assets. */
+
+:root {
+  --gold: #d4af37;
+  --gold-soft: rgba(212, 175, 55, 0.55);
+  --gold-faint: rgba(212, 175, 55, 0.10);
+  --ink: #060606;
+  --panel: rgba(18, 18, 18, 0.82);
+  --text: #e9e4d8;
+  --text-dim: #9a937f;
+  --flip-ms: 700ms;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  background: var(--ink);
+  color: var(--text);
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------- Backdrop ---------- */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.spotlight {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 216, 130, 0.13), rgba(255, 216, 130, 0.03) 45%, transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 110%, rgba(212, 175, 55, 0.05), transparent 60%);
+}
+
+.backdrop-word {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: Georgia, "Playfair Display", "Times New Roman", serif;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.backdrop-word-top {
+  top: 9%;
+  font-size: clamp(28px, 5.2vw, 84px);
+  letter-spacing: 0.42em;
+  text-indent: 0.42em; /* optically re-center letter-spaced text */
+  color: rgba(212, 175, 55, 0.06);
+}
+
+.backdrop-word-big {
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(90px, 19vw, 300px);
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(212, 175, 55, 0.07);
+  /* Fallback for browsers without text-stroke: a whisper of fill */
+  text-shadow: 0 0 90px rgba(212, 175, 55, 0.04);
+}
+
+/* ---------- Top bar ---------- */
+
+.topbar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 26px 6px;
+}
+
+.brand { display: flex; flex-direction: column; line-height: 1.15; }
+
+.brand-name {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 19px;
+  letter-spacing: 0.30em;
+  color: var(--gold);
+}
+
+.brand-sub {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  color: var(--text-dim);
+  margin-top: 3px;
+}
+
+.tier-switcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--panel);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  border-radius: 999px;
+  padding: 6px 14px 6px 8px;
+  backdrop-filter: blur(6px);
+}
+
+.demo-chip {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #0a0a0a;
+  background: var(--gold);
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.tier-label { font-size: 12px; color: var(--text-dim); letter-spacing: 0.06em; }
+
+.tier-buttons { display: flex; gap: 6px; }
+
+.tier-btn {
+  font: inherit;
+  font-size: 12.5px;
+  letter-spacing: 0.02em;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 999px;
+  padding: 6px 13px;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.tier-btn:hover { border-color: var(--gold); }
+
+.tier-btn.active {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #0a0a0a;
+  font-weight: 600;
+}
+
+.tier-status { font-size: 12px; color: var(--gold-soft); font-style: italic; }
+
+/* ---------- Stage & book ---------- */
+
+.stage {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 12px 2px;
+}
+
+.book-wrap {
+  perspective: 2400px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.book {
+  position: relative;
+  /* Two pages side by side: 2 x 935 x 1210 -> aspect 1870/1210 */
+  width: min(1120px, 92vw, 112vh);
+  aspect-ratio: 1870 / 1210;
+  transform-style: preserve-3d;
+}
+
+.page {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  overflow: hidden;
+  background: #101010;
+}
+
+.page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill; /* container aspect matches the page image exactly */
+  pointer-events: none;
+}
+
+.page-left  { left: 0;  box-shadow: -18px 24px 50px rgba(0, 0, 0, 0.55); }
+.page-right { right: 0; box-shadow:  18px 24px 50px rgba(0, 0, 0, 0.55); }
+
+.page.empty { background: transparent; box-shadow: none; }
+.page.empty img { display: none; }
+
+/* Soft gutter shading where the pages meet the spine */
+.spine-shade { position: absolute; top: 0; bottom: 0; width: 46px; pointer-events: none; }
+.spine-shade-left  { right: 0; background: linear-gradient(to left,  rgba(0,0,0,0.28), transparent); }
+.spine-shade-right { left: 0;  background: linear-gradient(to right, rgba(0,0,0,0.28), transparent); }
+.page.empty .spine-shade { display: none; }
+
+/* ---------- The turning leaf ---------- */
+
+.leaf {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 6;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.leaf.on-right { left: 50%; transform-origin: left center; }
+.leaf.on-left  { left: 0;   transform-origin: right center; }
+
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: #101010;
+}
+
+.face img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+
+.face-back { transform: rotateY(180deg); }
+
+/* Brightness sweep on the turning paper */
+.leaf-shade {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(to right, rgba(0,0,0,0.55), rgba(0,0,0,0) 55%, rgba(255,255,255,0.10));
+}
+.face-back .leaf-shade {
+  background: linear-gradient(to left, rgba(0,0,0,0.55), rgba(0,0,0,0) 55%, rgba(255,255,255,0.10));
+}
+/* On a left-hinged leaf the spine sits at the front face's right edge */
+.leaf.on-left .face-front .leaf-shade {
+  background: linear-gradient(to left, rgba(0,0,0,0.55), rgba(0,0,0,0) 55%, rgba(255,255,255,0.10));
+}
+
+/* Shadow the turning page casts on the page beneath it */
+.cast-shadow {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+}
+.cast-shadow.on-right { left: 50%; background: linear-gradient(to right, rgba(0,0,0,0.5), transparent 65%); }
+.cast-shadow.on-left  { left: 0;   background: linear-gradient(to left,  rgba(0,0,0,0.5), transparent 65%); }
+
+/* ---------- Click zones ---------- */
+
+.click-zone {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  z-index: 4;
+  cursor: pointer;
+}
+.click-zone-left  { left: 0; }
+.click-zone-right { left: 50%; }
+
+/* ---------- Nav arrows ---------- */
+
+.nav-arrow {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  background: rgba(14, 14, 14, 0.75);
+  color: var(--gold);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, transform 0.15s, opacity 0.2s;
+  backdrop-filter: blur(4px);
+}
+
+.nav-arrow:hover { background: rgba(212, 175, 55, 0.16); transform: scale(1.06); }
+.nav-arrow:disabled { opacity: 0.25; cursor: default; transform: none; }
+.nav-arrow span { transform: translateY(-2px); }
+
+/* ---------- Locked overlay ---------- */
+
+.locked-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 4, 4, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.locked-overlay[hidden] { display: none; }
+
+.locked-card {
+  text-align: center;
+  max-width: 420px;
+  margin: 0 20px;
+  padding: 34px 38px 30px;
+  background: rgba(12, 12, 12, 0.92);
+  border: 1px solid var(--gold-soft);
+  border-radius: 14px;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7);
+  color: var(--text);
+}
+
+.lock-icon { color: var(--gold); margin-bottom: 12px; }
+
+.locked-title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+.locked-text { font-size: 14.5px; line-height: 1.55; color: var(--text); margin-bottom: 20px; }
+
+.locked-close {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #0a0a0a;
+  background: var(--gold);
+  border: none;
+  border-radius: 999px;
+  padding: 10px 22px;
+  cursor: pointer;
+  transition: filter 0.2s;
+}
+.locked-close:hover { filter: brightness(1.1); }
+
+/* ---------- Bottom bar ---------- */
+
+.bottombar {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 16px 16px;
+}
+
+.page-counter {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 16.5px;
+  letter-spacing: 0.14em;
+  color: var(--gold);
+}
+
+.hint { font-size: 11.5px; letter-spacing: 0.05em; color: var(--text-dim); }
+
+@media (max-width: 760px) {
+  .brand-name { font-size: 15px; }
+  .tier-status { display: none; }
+  .nav-arrow { width: 42px; height: 42px; font-size: 24px; }
+  .book { width: min(96vw, 112vh); }
+}
