@@ -12,7 +12,8 @@
   'use strict';
 
   var TOTAL = 24;
-  var FLIP_MS = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 120 : 700;
+  var REDUCED = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var FLIP_MS = REDUCED ? 120 : 700;
   var EASING = 'cubic-bezier(.25,.6,.3,1)';
 
   function pageSrc(n) {
@@ -229,6 +230,82 @@
     else if (e.key === 'ArrowLeft') { flip(-1); }
     else if (e.key === 'Escape') { hideLocked(); }
   });
+
+  /* ---------- Sizzling border: ember sparks ----------
+     A lightweight canvas overlay that sits over the book frame (26px of
+     overhang on every side, matching the CSS). Sparks are born along the
+     frame's rim and drift up like heat off a fire, drawn additively.
+     Pointer events are off in CSS, so it never blocks page clicks.
+     Skipped entirely under prefers-reduced-motion — CSS calms the rim
+     and glow to a soft static light there instead. */
+  var bookFrame = document.getElementById('bookFrame');
+  var emberCanvas = document.getElementById('emberCanvas');
+  if (bookFrame && emberCanvas && !REDUCED && emberCanvas.getContext) {
+    var ectx = emberCanvas.getContext('2d');
+    var DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    var OVERHANG = 26;
+    var EW = 0, EH = 0;
+    var sparks = [];
+    var EMBER_COLORS = ['255,196,64', '255,138,42', '255,84,20', '255,224,150'];
+    var lastTick = 0;
+
+    function sizeEmberCanvas() {
+      var w = bookFrame.clientWidth + OVERHANG * 2;
+      var h = bookFrame.clientHeight + OVERHANG * 2;
+      if (w === EW && h === EH) return;
+      EW = w; EH = h;
+      emberCanvas.width = Math.round(EW * DPR);
+      emberCanvas.height = Math.round(EH * DPR);
+      ectx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    function spawnSpark() {
+      var fw = EW - OVERHANG * 2, fh = EH - OVERHANG * 2;
+      var per = 2 * (fw + fh), t = Math.random() * per, x, y;
+      if (t < fw)                { x = OVERHANG + t;                    y = OVERHANG; }
+      else if (t < fw + fh)      { x = OVERHANG + fw;                   y = OVERHANG + (t - fw); }
+      else if (t < 2 * fw + fh)  { x = OVERHANG + fw - (t - fw - fh);   y = OVERHANG + fh; }
+      else                       { x = OVERHANG;                        y = OVERHANG + fh - (t - 2 * fw - fh); }
+      sparks.push({
+        x: x + (Math.random() - 0.5) * 3,
+        y: y + (Math.random() - 0.5) * 3,
+        vx: (Math.random() - 0.5) * 0.24,
+        vy: -(0.35 + Math.random() * 0.85),
+        life: 0,
+        ttl: 55 + Math.random() * 75,
+        size: 0.8 + Math.random() * 1.9,
+        color: EMBER_COLORS[(Math.random() * EMBER_COLORS.length) | 0],
+        sway: Math.random() * Math.PI * 2
+      });
+    }
+
+    function emberTick(now) {
+      requestAnimationFrame(emberTick);
+      var dt = Math.min(3, lastTick ? (now - lastTick) / 16.7 : 1);
+      lastTick = now;
+      sizeEmberCanvas();
+      if (!EW || !EH) return;
+      ectx.clearRect(0, 0, EW, EH);
+      if (sparks.length < 150) { spawnSpark(); spawnSpark(); }
+      ectx.globalCompositeOperation = 'lighter';
+      for (var i = sparks.length - 1; i >= 0; i--) {
+        var s = sparks[i];
+        s.life += dt;
+        if (s.life >= s.ttl) { sparks.splice(i, 1); continue; }
+        s.sway += 0.05 * dt;
+        s.x += (s.vx + Math.sin(s.sway) * 0.18) * dt;
+        s.y += s.vy * dt;
+        s.vy -= 0.0035 * dt; /* heat rises: gentle upward acceleration */
+        var fade = 1 - s.life / s.ttl;
+        ectx.beginPath();
+        ectx.fillStyle = 'rgba(' + s.color + ',' + (0.85 * fade).toFixed(3) + ')';
+        ectx.arc(s.x, s.y, s.size * (0.5 + fade * 0.5), 0, 6.2832);
+        ectx.fill();
+      }
+      ectx.globalCompositeOperation = 'source-over';
+    }
+    requestAnimationFrame(emberTick);
+  }
 
   /* ---------- Preload + first paint ---------- */
   for (var i = 1; i <= TOTAL; i++) {

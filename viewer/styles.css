@@ -1,14 +1,18 @@
-/* Put It In Tha Air Magazine — flip viewer demo
-   Deep black + gold, clean and premium. No external assets. */
+/* Put It In Tha Air Magazine — flip viewer
+   v2: rich 3D stage backdrop (backdrop.jpg — black-and-gold luxury stage:
+   light rays, smoke, gold dust, red neon floor lines) with the gold
+   wordmark treatment kept faint on top, plus an animated "sizzling"
+   energy border living around the open book's frame. */
 
 :root {
   --gold: #d4af37;
   --gold-soft: rgba(212, 175, 55, 0.55);
   --gold-faint: rgba(212, 175, 55, 0.10);
+  --heat: #ff5a1f;
   --ink: #060606;
   --panel: rgba(18, 18, 18, 0.82);
   --text: #e9e4d8;
-  --text-dim: #9a937f;
+  --text-dim: #b3ab97;
   --flip-ms: 700ms;
 }
 
@@ -27,7 +31,7 @@ body {
   -webkit-user-select: none;
 }
 
-/* ---------- Backdrop ---------- */
+/* ---------- Backdrop: the 3D stage ---------- */
 
 .backdrop {
   position: fixed;
@@ -35,14 +39,27 @@ body {
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  background: var(--ink);
 }
 
-.spotlight {
+/* The stage photograph itself, full-screen cover */
+.backdrop-img {
+  position: absolute;
+  inset: 0;
+  background: url('backdrop.jpg') center center / cover no-repeat;
+  transform: scale(1.03); /* keep any edge artifacts of the render off-screen */
+}
+
+/* Shade so the top bar, the book and the bottom bar stay readable:
+   gentle darkening at the very top and bottom, a soft vignette at the
+   edges, and a whisper of the old gold spotlight over the stage center. */
+.backdrop-shade {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 216, 130, 0.13), rgba(255, 216, 130, 0.03) 45%, transparent 70%),
-    radial-gradient(ellipse 120% 90% at 50% 110%, rgba(212, 175, 55, 0.05), transparent 60%);
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(255, 216, 130, 0.07), transparent 65%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.45), transparent 20%, transparent 80%, rgba(0, 0, 0, 0.52)),
+    radial-gradient(ellipse 90% 78% at 50% 46%, transparent 58%, rgba(0, 0, 0, 0.40) 100%);
 }
 
 .backdrop-word {
@@ -55,11 +72,12 @@ body {
 }
 
 .backdrop-word-top {
-  top: 9%;
+  top: 8%;
   font-size: clamp(28px, 5.2vw, 84px);
   letter-spacing: 0.42em;
   text-indent: 0.42em; /* optically re-center letter-spaced text */
-  color: rgba(212, 175, 55, 0.06);
+  color: rgba(212, 175, 55, 0.11);
+  text-shadow: 0 2px 26px rgba(0, 0, 0, 0.55);
 }
 
 .backdrop-word-big {
@@ -69,9 +87,9 @@ body {
   letter-spacing: 0.14em;
   text-indent: 0.14em;
   color: transparent;
-  -webkit-text-stroke: 1px rgba(212, 175, 55, 0.07);
+  -webkit-text-stroke: 1px rgba(212, 175, 55, 0.11);
   /* Fallback for browsers without text-stroke: a whisper of fill */
-  text-shadow: 0 0 90px rgba(212, 175, 55, 0.04);
+  text-shadow: 0 0 90px rgba(212, 175, 55, 0.05);
 }
 
 /* ---------- Top bar ---------- */
@@ -94,6 +112,7 @@ body {
   font-size: 19px;
   letter-spacing: 0.30em;
   color: var(--gold);
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.8);
 }
 
 .brand-sub {
@@ -101,6 +120,7 @@ body {
   letter-spacing: 0.34em;
   color: var(--text-dim);
   margin-top: 3px;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
 }
 
 .tier-switcher {
@@ -167,17 +187,87 @@ body {
   padding: 8px 12px 2px;
 }
 
-.book-wrap {
+/* ---------- The sizzling frame ----------
+   The frame wraps the book. Three layers, all pointer-events: none so
+   clicks always reach the pages and arrows:
+     .frame-glow   — a soft pulsing halo of heat light behind the book
+     .frame-rim    — the living energy edge: a conic gradient of gold and
+                     red-orange heat that continuously travels around the
+                     frame (only the border ring is painted, via a mask)
+     .frame-embers — a canvas of ember sparks drifting up off the rim
+                     (driven from app.js; off under reduced motion)   */
+
+@property --rim-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.book-frame {
+  position: relative;
   perspective: 2400px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  /* Frame width budgets the side arrows + gaps so nothing overflows,
+     and caps height through the viewport-height term. */
+  width: min(1148px, calc(100vw - 148px), 118vh);
+  padding: clamp(9px, 1.1vw, 15px);
+  border-radius: 14px;
+}
+
+.frame-glow {
+  position: absolute;
+  inset: -3px;
+  border-radius: 16px;
+  pointer-events: none;
+  z-index: 0;
+  box-shadow:
+    0 0 34px rgba(255, 122, 26, 0.35),
+    0 0 90px rgba(212, 175, 55, 0.28),
+    0 0 150px rgba(255, 60, 10, 0.14),
+    inset 0 0 22px rgba(255, 140, 30, 0.16);
+  opacity: 0.7;
+  animation: glow-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.52; }
+  50%      { opacity: 0.95; }
+}
+
+.frame-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  padding: 3px; /* rim thickness — the mask below keeps only this ring */
+  pointer-events: none;
+  z-index: 3;
+  background: conic-gradient(from var(--rim-angle),
+    #7a5200 0deg, #d4af37 40deg, #ffe9a3 70deg, #ff8a2a 110deg,
+    #ff3d00 150deg, #d4af37 200deg, #fff3b0 250deg, #ff6a1a 300deg,
+    #7a5200 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask-composite: exclude;
+  filter: drop-shadow(0 0 6px rgba(255, 120, 30, 0.55));
+  animation: rim-spin 8s linear infinite;
+}
+
+@keyframes rim-spin {
+  to { --rim-angle: 360deg; }
+}
+
+.frame-embers {
+  position: absolute;
+  inset: -26px; /* overhang so sparks can drift a little past the frame */
+  pointer-events: none;
+  z-index: 4;
 }
 
 .book {
   position: relative;
+  z-index: 1;
   /* Two pages side by side: 2 x 935 x 1210 -> aspect 1870/1210 */
-  width: min(1120px, 92vw, 112vh);
+  width: 100%;
   aspect-ratio: 1870 / 1210;
   transform-style: preserve-3d;
 }
@@ -378,13 +468,40 @@ body {
   font-size: 16.5px;
   letter-spacing: 0.14em;
   color: var(--gold);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.85);
 }
 
-.hint { font-size: 11.5px; letter-spacing: 0.05em; color: var(--text-dim); }
+.hint { font-size: 11.5px; letter-spacing: 0.05em; color: var(--text-dim); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85); }
+
+/* ---------- Narrow screens (incl. tablet portrait) ---------- */
+
+@media (max-width: 900px) {
+  .book-frame { width: min(1148px, calc(100vw - 128px), 118vh); }
+}
 
 @media (max-width: 760px) {
   .brand-name { font-size: 15px; }
   .tier-status { display: none; }
   .nav-arrow { width: 42px; height: 42px; font-size: 24px; }
-  .book { width: min(96vw, 112vh); }
+  .stage { gap: 6px; padding: 8px 6px 2px; }
+  .book-frame {
+    width: min(1148px, calc(100vw - 108px), 118vh);
+    padding: 8px;
+    border-radius: 10px;
+  }
+  .frame-rim { border-radius: 10px; }
+  .frame-glow { border-radius: 12px; }
+}
+
+/* ---------- Reduced motion: calm the fire to a soft static glow ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .frame-rim {
+    animation: none;
+    filter: none;
+    opacity: 0.85;
+    background: conic-gradient(from 210deg,
+      #8a6a14 0deg, #d4af37 90deg, #a87f22 180deg, #d4af37 270deg, #8a6a14 360deg);
+  }
+  .frame-glow { animation: none; opacity: 0.45; }
 }
