@@ -1,4 +1,4 @@
-/* Magazine Layout Studio — version 2 styles */
+/* Magazine Layout Studio — version 3 styles */
 
 * { box-sizing: border-box; }
 
@@ -99,6 +99,35 @@ html, body {
   overflow: hidden;   /* clips artwork at the bleed edge */
   transform-origin: top left;
 }
+
+/* ---------- Book view (facing spreads) ---------- */
+#spread {
+  position: absolute;
+  top: 0; left: 0;
+  display: none;            /* shown by applyZoom() in book view */
+  align-items: stretch;
+  transform-origin: top left;
+}
+.page-surface {
+  position: relative;
+  flex: 0 0 auto;
+  background: #fff;
+  box-shadow: 0 4px 30px rgba(0,0,0,0.6);
+  overflow: hidden;         /* clips artwork at the bleed edge */
+}
+/* Soft gutter shading on the facing edges of a spread */
+.page-surface.surface-left  { box-shadow: 0 4px 30px rgba(0,0,0,0.6), inset -22px 0 28px -18px rgba(0,0,0,0.45); }
+.page-surface.surface-right { box-shadow: 0 4px 30px rgba(0,0,0,0.6), inset 22px 0 28px -18px rgba(0,0,0,0.45); }
+.spine {
+  flex: 0 0 26px;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    rgba(0,0,0,0) 0%, rgba(0,0,0,0.25) 42%,
+    rgba(0,0,0,0.42) 50%,
+    rgba(0,0,0,0.25) 58%, rgba(0,0,0,0) 100%);
+  z-index: 30;
+}
+#spread-label { min-width: 110px; }
 
 /* ---------- Print guides (editor only, never print) ---------- */
 .guide { position: absolute; pointer-events: none; z-index: 40; }

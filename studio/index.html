@@ -32,6 +32,13 @@
     </label>
     <button id="btn-guides" class="toggled" title="Show or hide the bleed, trim and safe-zone guides">Guides: On</button>
     <span class="tb-sep"></span>
+    <span class="tb-label">View</span>
+    <button id="view-single" class="toggled" title="Edit one page at a time">Single page</button>
+    <button id="view-book" title="Edit facing pages side by side, like a real magazine spread">Book view</button>
+    <button id="spread-prev" title="Previous spread" disabled>◀ Spread</button>
+    <span id="spread-label" class="tb-label"></span>
+    <button id="spread-next" title="Next spread" disabled>Spread ▶</button>
+    <span class="tb-sep"></span>
     <span class="tb-label">Zoom</span>
     <button id="zoom-out" title="Zoom out">−</button>
     <span id="zoom-label">100%</span>
@@ -124,11 +131,12 @@
   <div id="canvas-wrap">
     <div id="page-scaler">
       <div id="page"></div>
+      <div id="spread"></div>
     </div>
   </div>
 </div>
 
-<p id="hint">Click a box to select it. Drag to move, drag the blue corner to resize. Double-click text to type. Double-click a video box to play it, click away to move it again. Guides: the shaded ring is the bleed, the red line is the trim edge, the green dashed line is the safe zone — keep important words and faces inside it.</p>
+<p id="hint">Click a box to select it. Drag to move, drag the blue corner to resize. Double-click text to type. Double-click a video box to play it, click away to move it again. Guides: the shaded ring is the bleed, the red line is the trim edge, the green dashed line is the safe zone — keep important words and faces inside it. Book view shows facing pages together so you can lay out a whole spread at once.</p>
 
 <!-- ============ FULL-SCREEN PREVIEW ============ -->
 <div id="preview-root">

@@ -1,7 +1,11 @@
 /* ============================================================
-   Magazine Layout Studio — version 2
+   Magazine Layout Studio — version 3
    A browser-based magazine page layout tool.
    Plain JavaScript, no libraries, works offline.
+   Version 3 adds Book view: facing pages (spreads) side by side
+   for editing, InDesign-style. The data model is unchanged —
+   elements belong to a page either way — and print / preview
+   output still renders single pages.
 
    Data model (version 1 shape, extended on picture boxes only):
      issue = { name, pages: [ page, ... ] }
@@ -30,6 +34,7 @@ var BLEED = 12;      // 0.125 in * 96
 var SAFE = 24;       // 0.25 in * 96
 var FULL_W = PAGE_W + BLEED * 2;   // editor surface incl. bleed: 840
 var FULL_H = PAGE_H + BLEED * 2;   // 1080
+var SPINE_W = 26;    // book view: width of the spine strip between facing pages
 var LS_PREFIX = 'magstudio.issue.';
 var LS_INDEX = 'magstudio.index';
 
@@ -48,13 +53,47 @@ var selectedId = null;   // id of the selected element, or null
 var zoom = 1;
 var guidesOn = true;     // bleed / trim / safe-zone guides in the editor
 var printMode = 'plain'; // 'plain' | 'bleed' — which export the print root holds
+var viewMode = 'single'; // 'single' | 'book' — how the editor shows pages
 
 function currentPage() { return issue.pages[currentPageIndex]; }
 
+/* Element ids are unique across the whole issue, so lookups search
+   every page — in book view the selected box may sit on either page
+   of the spread, not just the current one. */
 function findEl(id) {
-  var els = currentPage().elements;
-  for (var i = 0; i < els.length; i++) if (els[i].id === id) return els[i];
+  for (var p = 0; p < issue.pages.length; p++) {
+    var els = issue.pages[p].elements;
+    for (var i = 0; i < els.length; i++) if (els[i].id === id) return els[i];
+  }
   return null;
+}
+
+function pageIndexOfEl(id) {
+  for (var p = 0; p < issue.pages.length; p++) {
+    var els = issue.pages[p].elements;
+    for (var i = 0; i < els.length; i++) if (els[i].id === id) return p;
+  }
+  return -1;
+}
+
+/* The page that owns the selected element (falls back to current). */
+function selectedPage() {
+  if (selectedId) {
+    var p = pageIndexOfEl(selectedId);
+    if (p >= 0) return issue.pages[p];
+  }
+  return currentPage();
+}
+
+/* Book-view spreads: the cover stands alone, then facing pairs.
+   Returns the page indices shown together for a given page:
+   page 0 -> [0]; pages 1,2 -> [1,2]; pages 3,4 -> [3,4]; ... */
+function spreadOf(pageIndex) {
+  if (pageIndex <= 0) return [0];
+  var start = pageIndex % 2 === 1 ? pageIndex : pageIndex - 1;
+  var out = [start];
+  if (start + 1 < issue.pages.length) out.push(start + 1);
+  return out;
 }
 
 /* ---------------- Small helpers ---------------- */
@@ -97,36 +136,108 @@ function toEmbedUrl(url) {
 /* ---------------- Rendering the page ---------------- */
 
 var pageEl = $('page');
+var spreadEl = $('spread');
 var scalerEl = $('page-scaler');
 
+/* Unscaled pixel width of what the editor is showing right now:
+   one page surface in single view, the whole spread in book view. */
+function stageWidth() {
+  if (viewMode === 'book') {
+    var n = spreadOf(currentPageIndex).length;
+    return n * FULL_W + (n - 1) * SPINE_W;
+  }
+  return FULL_W;
+}
+
 function applyZoom() {
+  var book = viewMode === 'book';
+  pageEl.style.display = book ? 'none' : '';
+  spreadEl.style.display = book ? 'flex' : 'none';
   pageEl.style.transform = 'scale(' + zoom + ')';
-  scalerEl.style.width = (FULL_W * zoom) + 'px';
+  spreadEl.style.transform = 'scale(' + zoom + ')';
+  scalerEl.style.width = (stageWidth() * zoom) + 'px';
   scalerEl.style.height = (FULL_H * zoom) + 'px';
   $('zoom-label').textContent = Math.round(zoom * 100) + '%';
 }
 
 function renderPage() {
+  if (viewMode === 'book') renderSpread();
+  else renderSinglePage();
+  $('page-bg').value = currentPage().bg || '#ffffff';
+  renderPageList();
+  refreshFormatRow();
+  updateSpreadNav();
+  applyZoom();
+}
+
+function renderSinglePage() {
   var page = currentPage();
   pageEl.style.width = FULL_W + 'px';
   pageEl.style.height = FULL_H + 'px';
   pageEl.style.background = page.bg || '#ffffff';
   pageEl.innerHTML = '';
-  page.elements.forEach(function (el) { pageEl.appendChild(buildElNode(el)); });
-  if (guidesOn) buildGuides();
-  $('page-bg').value = page.bg || '#ffffff';
-  renderPageList();
-  refreshFormatRow();
+  page.elements.forEach(function (el) { pageEl.appendChild(buildElNode(el, currentPageIndex)); });
+  if (guidesOn) buildGuides(pageEl);
+}
+
+/* Book view: build one live surface per page in the current spread,
+   with the spine strip between facing pages. Every surface uses the
+   same element builder and the same guides as single-page view. */
+function renderSpread() {
+  spreadEl.innerHTML = '';
+  var idxs = spreadOf(currentPageIndex);
+  idxs.forEach(function (pi, k) {
+    if (k > 0) {
+      var spine = document.createElement('div');
+      spine.className = 'spine';
+      spreadEl.appendChild(spine);
+    }
+    spreadEl.appendChild(buildSurface(pi, idxs.length, k));
+  });
+  spreadEl.style.width = stageWidth() + 'px';
+  spreadEl.style.height = FULL_H + 'px';
+}
+
+function buildSurface(pageIndex, spreadCount, posInSpread) {
+  var page = issue.pages[pageIndex];
+  var surf = document.createElement('div');
+  surf.className = 'page-surface';
+  if (spreadCount === 2) surf.classList.add(posInSpread === 0 ? 'surface-left' : 'surface-right');
+  surf.dataset.pageIndex = pageIndex;
+  surf.style.width = FULL_W + 'px';
+  surf.style.height = FULL_H + 'px';
+  surf.style.background = page.bg || '#ffffff';
+  page.elements.forEach(function (el) { surf.appendChild(buildElNode(el, pageIndex)); });
+  if (guidesOn) buildGuides(surf);
+  /* Clicking a page's empty area makes it the current page. */
+  surf.addEventListener('pointerdown', function (ev) {
+    if (ev.target === surf) {
+      if (currentPageIndex !== pageIndex) {
+        currentPageIndex = pageIndex;
+        $('page-bg').value = page.bg || '#ffffff';
+        renderPageList();
+      }
+      select(null);
+    }
+  });
+  return surf;
+}
+
+/* The on-screen surface showing a given page (for live updates like
+   the background color picker). */
+function surfaceFor(pageIndex) {
+  if (viewMode !== 'book') return pageEl;
+  return spreadEl.querySelector('[data-page-index="' + pageIndex + '"]') || pageEl;
 }
 
 /* Bleed / trim / safe-zone guide overlays. Visual only, never printed,
    and pointer-events: none so they never block a drag. */
-function buildGuides() {
+function buildGuides(container) {
   var shade = document.createElement('div');
   shade.className = 'guide guide-bleed-shade';
   shade.style.left = '0px'; shade.style.top = '0px';
   shade.style.width = FULL_W + 'px'; shade.style.height = FULL_H + 'px';
-  pageEl.appendChild(shade);
+  container.appendChild(shade);
 
   var trim = document.createElement('div');
   trim.className = 'guide guide-trim';
@@ -136,7 +247,7 @@ function buildGuides() {
   trimLabel.className = 'guide-label';
   trimLabel.textContent = 'TRIM';
   trim.appendChild(trimLabel);
-  pageEl.appendChild(trim);
+  container.appendChild(trim);
 
   var safe = document.createElement('div');
   safe.className = 'guide guide-safe';
@@ -146,10 +257,10 @@ function buildGuides() {
   safeLabel.className = 'guide-label';
   safeLabel.textContent = 'SAFE ZONE';
   safe.appendChild(safeLabel);
-  pageEl.appendChild(safe);
+  container.appendChild(safe);
 }
 
-function buildElNode(el) {
+function buildElNode(el, pageIndex) {
   var node = document.createElement('div');
   node.className = 'el el-' + el.type;
   node.dataset.id = el.id;
@@ -193,7 +304,7 @@ function buildElNode(el) {
   handle.className = 'resize-handle';
   node.appendChild(handle);
 
-  attachElEvents(node, el);
+  attachElEvents(node, el, pageIndex);
   return node;
 }
 
@@ -210,7 +321,7 @@ function applyTextStyle(node, el) {
 
 function select(id) {
   selectedId = id;
-  var nodes = pageEl.querySelectorAll('.el');
+  var nodes = scalerEl.querySelectorAll('.el');
   nodes.forEach(function (n) {
     n.classList.toggle('selected', n.dataset.id === id);
     if (n.dataset.id !== id) n.classList.remove('live'); // video boxes go back to drag mode
@@ -245,11 +356,19 @@ function refreshFormatRow() {
 
 /* ---------------- Drag, resize, edit ---------------- */
 
-function attachElEvents(node, el) {
+function attachElEvents(node, el, pageIndex) {
   /* Start a drag or resize on pointer down (left button only). */
   node.addEventListener('pointerdown', function (ev) {
     if (ev.button !== 0) return;
     if (node.getAttribute('contenteditable') === 'true') return; // typing in progress
+    /* In book view, touching a box makes its page the current page,
+       so the toolbar, background picker and Add buttons follow it. */
+    if (typeof pageIndex === 'number' && pageIndex !== currentPageIndex) {
+      currentPageIndex = pageIndex;
+      $('page-bg').value = currentPage().bg || '#ffffff';
+      renderPageList();
+      updateSpreadNav();
+    }
     select(el.id);
     var isResize = ev.target.classList.contains('resize-handle');
     var startX = ev.clientX, startY = ev.clientY;
@@ -337,7 +456,7 @@ document.addEventListener('keydown', function (ev) {
 function deleteSelected() {
   var el = selectedEl();
   if (!el) return;
-  var els = currentPage().elements;
+  var els = selectedPage().elements;
   var i = els.indexOf(el);
   if (i >= 0) els.splice(i, 1);
   selectedId = null;
@@ -436,13 +555,13 @@ $('btn-delete-el').addEventListener('click', deleteSelected);
 
 $('btn-front').addEventListener('click', function () {
   var el = selectedEl(); if (!el) return;
-  var els = currentPage().elements;
+  var els = selectedPage().elements;
   els.splice(els.indexOf(el), 1); els.push(el);
   renderPage();
 });
 $('btn-back').addEventListener('click', function () {
   var el = selectedEl(); if (!el) return;
-  var els = currentPage().elements;
+  var els = selectedPage().elements;
   els.splice(els.indexOf(el), 1); els.unshift(el);
   renderPage();
 });
@@ -453,7 +572,7 @@ function withSelectedText(fn) {
   var el = selectedEl();
   if (!el || (el.type !== 'text' && el.type !== 'headline')) return;
   fn(el);
-  var node = pageEl.querySelector('[data-id="' + el.id + '"]');
+  var node = scalerEl.querySelector('[data-id="' + el.id + '"]');
   if (node) applyTextStyle(node, el);
   refreshFormatRow();
 }
@@ -530,7 +649,7 @@ function enhFilterString(s) {
 function paintEnhTarget() {
   var el = selectedEl();
   if (!el || el.type !== 'image' || !el.src) return;
-  var node = pageEl.querySelector('[data-id="' + el.id + '"]');
+  var node = scalerEl.querySelector('[data-id="' + el.id + '"]');
   if (!node) return;
   var img = node.querySelector('img');
   if (!img) return;
@@ -715,11 +834,12 @@ $('enh-hold').addEventListener('pointerdown', function (ev) {
   });
 });
 
-/* ---------------- Page background, guides & zoom ---------------- */
+/* ---------------- Page background, guides, view & zoom ---------------- */
 
 $('page-bg').addEventListener('input', function () {
   currentPage().bg = this.value;
-  pageEl.style.background = this.value;
+  var surf = surfaceFor(currentPageIndex);
+  if (surf) surf.style.background = this.value;
 });
 
 $('btn-guides').addEventListener('click', function () {
@@ -729,12 +849,60 @@ $('btn-guides').addEventListener('click', function () {
   renderPage();
 });
 
+/* ---------------- Book view: toggle + spread navigation ---------------- */
+
+function setViewMode(mode) {
+  if (viewMode === mode) return;
+  viewMode = mode;
+  $('view-single').classList.toggle('toggled', mode === 'single');
+  $('view-book').classList.toggle('toggled', mode === 'book');
+  renderPage();
+}
+
+$('view-single').addEventListener('click', function () { setViewMode('single'); });
+$('view-book').addEventListener('click', function () { setViewMode('book'); });
+
+function updateSpreadNav() {
+  var prev = $('spread-prev'), next = $('spread-next'), label = $('spread-label');
+  if (viewMode !== 'book') {
+    prev.disabled = true;
+    next.disabled = true;
+    label.textContent = '';
+    return;
+  }
+  var idxs = spreadOf(currentPageIndex);
+  var first = idxs[0], last = idxs[idxs.length - 1];
+  if (idxs.length === 1) {
+    label.textContent = (first === 0 ? 'Cover' : 'Page ' + (first + 1)) + ' of ' + issue.pages.length;
+  } else {
+    label.textContent = 'Pages ' + (first + 1) + '–' + (last + 1) + ' of ' + issue.pages.length;
+  }
+  prev.disabled = first <= 0;
+  next.disabled = last >= issue.pages.length - 1;
+}
+
+$('spread-prev').addEventListener('click', function () {
+  var idxs = spreadOf(currentPageIndex);
+  if (idxs[0] <= 0) return;
+  currentPageIndex = spreadOf(idxs[0] - 1)[0];
+  selectedId = null;
+  renderPage();
+});
+$('spread-next').addEventListener('click', function () {
+  var idxs = spreadOf(currentPageIndex);
+  var last = idxs[idxs.length - 1];
+  if (last >= issue.pages.length - 1) return;
+  currentPageIndex = last + 1;
+  selectedId = null;
+  renderPage();
+});
+
 $('zoom-in').addEventListener('click', function () { zoom = Math.min(2, +(zoom + 0.1).toFixed(2)); applyZoom(); });
 $('zoom-out').addEventListener('click', function () { zoom = Math.max(0.3, +(zoom - 0.1).toFixed(2)); applyZoom(); });
 $('zoom-fit').addEventListener('click', function () {
   var wrap = $('canvas-wrap');
   var avail = wrap.clientWidth - 70;
-  zoom = Math.max(0.3, Math.min(1.5, +(avail / FULL_W).toFixed(2)));
+  zoom = Math.max(0.3, Math.min(1.5, +(avail / stageWidth()).toFixed(2)));
   applyZoom();
 });
 

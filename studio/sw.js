@@ -1,7 +1,7 @@
 "use strict";
 /* Magazine Studio service worker — caches the app shell on first load so the
    installed app opens offline. Bump CACHE_NAME when the studio files change. */
-var CACHE_NAME = "magazine-studio-v1";
+var CACHE_NAME = "magazine-studio-v2";
 var APP_FILES = [
   ".",
   "index.html",
