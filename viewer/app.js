@@ -231,36 +231,44 @@
     else if (e.key === 'Escape') { hideLocked(); }
   });
 
-  /* ---------- Living fire: flames circulating the frame ----------
-     A canvas overlay painted over the book frame (56px of overhang on
-     every side, matching the CSS). A stream of flame tongues is born
-     along the frame's rim and slides clockwise around the border,
-     licking outward over the rim and a touch inward. Each tongue is a
-     pre-rendered layered sprite — white-hot core at the base, yellow,
-     orange, red at the tip — drawn additively, so overlapping tongues
-     build real heat. Sparks detach and rise off the rim.
+  /* ---------- Living fire: real flames circulating the frame ----------
+     A canvas overlay that HUGS the magazine: app.js measures the book's
+     own box inside the frame on every resize and pins the canvas to it
+     (plus an 18px band), so the fire can only ever burn in a tight ring
+     around the magazine's border — nowhere else on the screen.
+     The flames are PHOTOREALISTIC: slices of flames_sheet.png, a sheet
+     of eight real flame tongues photographed on black. Each tongue is
+     drawn with additive blending ('lighter') so the black disappears
+     and only the fire shows. Tongues are born along the rim and slide
+     clockwise around the border, each with its own slice of the sheet,
+     random mirroring, scale pulsing and sway, so repetition never
+     reads as a pattern. Sparks stay on a short leash: born on the rim,
+     dead within ~38px of travel.
      The blaze breathes on its own state machine: mostly full fire with
      organic flicker, brief die-down dips (never fully out), and
      periodic IGNITIONS — a bright flare that ignites at a point on the
      rim and races around the border, kicking the flames higher as it
      passes. Ignition intervals are randomized (roughly every 6–12s)
      so the fire never reads as a loop.
+     If the sheet has not loaded (or fails), the fire simply stays off
+     and the CSS rim glow carries the frame on its own.
      Pointer events are off in CSS, so it never blocks page clicks.
      Rendering pauses while the tab is hidden. Skipped entirely under
      prefers-reduced-motion — CSS calms the rim and glow to a soft
      static light there instead. */
   var bookFrame = document.getElementById('bookFrame');
+  var bookEl = document.getElementById('book');
   var flameCanvas = document.getElementById('flameCanvas');
-  if (bookFrame && flameCanvas && !REDUCED && flameCanvas.getContext) {
+  if (bookFrame && bookEl && flameCanvas && !REDUCED && flameCanvas.getContext) {
     var fctx = flameCanvas.getContext('2d');
     var DPR = Math.min(window.devicePixelRatio || 1, 1.5);
-    var OVERHANG = 56;
+    var OVERHANG = 18;                  /* flame band outside the book's edge */
     var CW = 0, CH = 0;                 /* canvas size, CSS pixels */
-    var PER = 0;                        /* frame perimeter, px */
+    var PER = 0;                        /* book perimeter, px */
     var flames = [];
     var sparks = [];
     var MAX_FLAMES = 240;
-    var MAX_SPARKS = 90;
+    var MAX_SPARKS = 70;
     var SPARK_COLORS = ['255,196,64', '255,138,42', '255,84,20', '255,224,150'];
     var lastTick = 0;
     var clock = 0;                      /* seconds; drives noise + rhythm */
@@ -272,54 +280,28 @@
       lastTick = 0; /* no time jump when the tab comes back */
     });
 
-    /* --- Pre-rendered sprites --- */
-    function makeFlameSprite() {
-      var c = document.createElement('canvas');
-      c.width = 96; c.height = 128;
-      var g = c.getContext('2d');
-      /* soft heat glow pooled around the base */
-      var glow = g.createRadialGradient(48, 104, 2, 48, 104, 62);
-      glow.addColorStop(0, 'rgba(255,90,10,0.50)');
-      glow.addColorStop(0.55, 'rgba(255,50,0,0.18)');
-      glow.addColorStop(1, 'rgba(255,40,0,0)');
-      g.fillStyle = glow;
-      g.fillRect(0, 0, 96, 128);
-      /* a flame tongue: teardrop, tip at top, base at bottom;
-         hottest (white) at the base, cooling to red at the tip */
-      function tongue(scale, stops) {
-        g.save();
-        g.translate(48, 124);
-        g.scale(scale, scale);
-        g.translate(-48, -124);
-        var grad = g.createLinearGradient(0, 128, 0, 0);
-        for (var i = 0; i < stops.length; i++) grad.addColorStop(stops[i][0], stops[i][1]);
-        g.fillStyle = grad;
-        g.beginPath();
-        g.moveTo(48, 4);
-        g.bezierCurveTo(66, 44, 76, 74, 74, 96);
-        g.bezierCurveTo(72, 116, 62, 126, 48, 126);
-        g.bezierCurveTo(34, 126, 24, 116, 22, 96);
-        g.bezierCurveTo(20, 74, 30, 44, 48, 4);
-        g.fill();
-        g.restore();
-      }
-      tongue(1, [
-        [0, 'rgba(255,246,220,0.95)'],
-        [0.22, 'rgba(255,205,60,0.92)'],
-        [0.52, 'rgba(255,118,22,0.85)'],
-        [0.82, 'rgba(255,48,4,0.55)'],
-        [1, 'rgba(255,30,0,0)']
-      ]);
-      /* inner core: smaller, whiter, hugging the base */
-      tongue(0.55, [
-        [0, 'rgba(255,255,248,1)'],
-        [0.4, 'rgba(255,226,120,0.95)'],
-        [0.8, 'rgba(255,150,40,0.55)'],
-        [1, 'rgba(255,120,30,0)']
-      ]);
-      return c;
-    }
+    /* --- The photorealistic flame sheet ---
+       Eight tongues on pure black, measured off the actual image
+       (2736x912): each entry is that tongue's bounding box in sheet
+       pixels, found by scanning for non-black columns and splitting
+       at the luminance valleys between tongues. */
+    var TONGUES = [
+      { x: 75,   y: 404, w: 258, h: 490 },
+      { x: 346,  y: 42,  w: 282, h: 813 },
+      { x: 682,  y: 150, w: 307, h: 726 },
+      { x: 1025, y: 36,  w: 379, h: 840 },
+      { x: 1424, y: 213, w: 262, h: 648 },
+      { x: 1730, y: 233, w: 313, h: 622 },
+      { x: 2044, y: 299, w: 372, h: 573 },
+      { x: 2453, y: 213, w: 261, h: 640 }
+    ];
+    var sheet = new Image();
+    var sheetReady = false;
+    sheet.onload = function () { sheetReady = true; };
+    sheet.onerror = function () { sheetReady = false; };
+    sheet.src = 'flames_sheet.png';
 
+    /* soft radial sprite, used only for the ignition flare's hot core */
     function makeCoreSprite() {
       var c = document.createElement('canvas');
       c.width = 64; c.height = 64;
@@ -333,14 +315,13 @@
       g.fillRect(0, 0, 64, 64);
       return c;
     }
-
-    var flameSprite = makeFlameSprite();
     var coreSprite = makeCoreSprite();
 
     /* --- Perimeter geometry ---
-       s = distance clockwise from the frame's top-left corner.
-       Fills `out` with the point on the rim plus its outward normal
-       (nx, ny) and its clockwise tangent (tx, ty). */
+       s = distance clockwise from the book's top-left corner.
+       Fills `pt` with the point on the rim plus its outward normal
+       (nx, ny) and its clockwise tangent (tx, ty). The rim path is the
+       book's own border box, inset OVERHANG from the canvas edges. */
     var pt = { x: 0, y: 0, nx: 0, ny: 0, tx: 0, ty: 0 };
     function perimPoint(s, fw, fh) {
       s = ((s % PER) + PER) % PER;
@@ -420,10 +401,12 @@
         s: s,
         age: 0,
         ttl: 30 + Math.random() * 27,           /* ticks (~0.5–0.95s) */
-        hBase: (20 + Math.random() * 15) * (boost || 1),
+        hBase: (24 + Math.random() * 13) * (boost || 1),
         speed: 0.9 + Math.random() * 0.35,      /* circulation variance */
-        wob: Math.random() * 6.2832,
-        wobF: 5 + Math.random() * 5
+        tongue: (Math.random() * TONGUES.length) | 0,
+        flip: Math.random() < 0.5,
+        phase: Math.random() * 6.2832,
+        phase2: Math.random() * 6.2832
       });
     }
 
@@ -433,27 +416,36 @@
       if (Math.random() < localIntensity(s, clock) / 1.9) spawnFlame(s, 1);
     }
 
+    /* --- Sparks: short leash, they die within ~38px of their birth --- */
     function spawnSpark(fw, fh) {
       perimPoint(Math.random() * PER, fw, fh);
       sparks.push({
-        x: pt.x + (Math.random() - 0.5) * 3,
-        y: pt.y + (Math.random() - 0.5) * 3,
-        vx: pt.nx * (0.3 + Math.random() * 0.4) + pt.tx * 0.45 + (Math.random() - 0.5) * 0.2,
-        vy: pt.ny * (0.3 + Math.random() * 0.4) + pt.ty * 0.45 - (0.45 + Math.random() * 0.7),
+        x: pt.x, y: pt.y, ox: pt.x, oy: pt.y,
+        vx: pt.nx * (0.15 + Math.random() * 0.25) + pt.tx * (0.2 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.12,
+        vy: pt.ny * (0.15 + Math.random() * 0.25) + pt.ty * (0.2 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.12,
         life: 0,
-        ttl: 55 + Math.random() * 75,
-        size: 0.8 + Math.random() * 1.9,
-        color: SPARK_COLORS[(Math.random() * SPARK_COLORS.length) | 0],
-        sway: Math.random() * Math.PI * 2
+        ttl: 24 + Math.random() * 16,
+        size: 0.8 + Math.random() * 1.7,
+        color: SPARK_COLORS[(Math.random() * SPARK_COLORS.length) | 0]
       });
     }
 
+    /* Pin the canvas to the book's own box (measured inside the frame,
+       offsets included) plus the OVERHANG band, and track it through
+       every resize and orientation change. */
     function sizeFlameCanvas() {
-      var w = bookFrame.clientWidth + OVERHANG * 2;
-      var h = bookFrame.clientHeight + OVERHANG * 2;
+      var bw = bookEl.clientWidth, bh = bookEl.clientHeight;
+      if (!bw || !bh) return;
+      var w = bw + OVERHANG * 2, h = bh + OVERHANG * 2;
+      var left = bookEl.offsetLeft - OVERHANG;
+      var top = bookEl.offsetTop - OVERHANG;
+      flameCanvas.style.left = left + 'px';
+      flameCanvas.style.top = top + 'px';
+      flameCanvas.style.width = w + 'px';
+      flameCanvas.style.height = h + 'px';
       if (w === CW && h === CH) return;
       CW = w; CH = h;
-      PER = 2 * ((CW - OVERHANG * 2) + (CH - OVERHANG * 2));
+      PER = 2 * (bw + bh);
       flameCanvas.width = Math.round(CW * DPR);
       flameCanvas.height = Math.round(CH * DPR);
       fctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -472,11 +464,13 @@
 
       stepBlaze(dtSec, clock);
 
-      /* births: rate follows the blaze */
-      spawnAcc += (1.6 + 3.4 * blaze) * dt;
-      while (spawnAcc >= 1) {
-        spawnAcc -= 1;
-        if (flames.length < MAX_FLAMES) trySpawnFlame();
+      /* births: rate follows the blaze; tongues only once the sheet is in */
+      if (sheetReady) {
+        spawnAcc += (1.6 + 3.4 * blaze) * dt;
+        while (spawnAcc >= 1) {
+          spawnAcc -= 1;
+          if (flames.length < MAX_FLAMES) trySpawnFlame();
+        }
       }
       if (blaze > 0.45 && sparks.length < MAX_SPARKS && Math.random() < 0.8 * dt) {
         spawnSpark(fw, fh);
@@ -485,11 +479,12 @@
       fctx.clearRect(0, 0, CW, CH);
       fctx.globalCompositeOperation = 'lighter';
 
-      /* the heat bed the flames sit on: a hot rim of light under the fire */
+      /* the heat bed the flames sit on: a hot rim of light hugging the
+         book's edge, under the fire */
       fctx.strokeStyle = 'rgba(255,110,20,' + (0.10 + 0.13 * blaze).toFixed(3) + ')';
-      fctx.lineWidth = 10;
+      fctx.lineWidth = 8;
       fctx.shadowColor = 'rgba(255,70,0,0.8)';
-      fctx.shadowBlur = 14;
+      fctx.shadowBlur = 10;
       fctx.strokeRect(OVERHANG, OVERHANG, fw, fh);
       fctx.shadowBlur = 0;
       fctx.strokeStyle = 'rgba(255,170,60,' + (0.12 + 0.15 * blaze).toFixed(3) + ')';
@@ -501,52 +496,62 @@
         var iAge = clock - ignition.t0;
         var frontS = ignition.s0 + iAge * (PER / 1.15);
         perimPoint(frontS, fw, fh);
-        var fs = 56 + 30 * Math.sin(Math.min(1, iAge / 1.7) * Math.PI);
+        var fs = 30 + 12 * Math.sin(Math.min(1, iAge / 1.7) * Math.PI);
         fctx.globalAlpha = 0.85;
         fctx.drawImage(coreSprite, pt.x - fs / 2, pt.y - fs / 2, fs, fs);
         fctx.globalAlpha = 1;
-        if (flames.length < MAX_FLAMES) {
-          spawnFlame(frontS + (Math.random() - 0.5) * 34, 1.5);
+        if (sheetReady && flames.length < MAX_FLAMES) {
+          spawnFlame(frontS + (Math.random() - 0.5) * 34, 1.4);
         }
       }
 
-      /* flame tongues */
-      for (var i = flames.length - 1; i >= 0; i--) {
-        var f = flames[i];
-        f.age += dt;
-        if (f.age >= f.ttl) { flames.splice(i, 1); continue; }
-        f.s += (0.95 + 0.75 * blaze) * f.speed * dt;   /* the stream circulates */
-        perimPoint(f.s, fw, fh);
-        var I = localIntensity(f.s, clock);
-        var ageN = f.age / f.ttl;
-        var env = Math.sin(Math.PI * ageN);            /* born small, die small */
-        var h = f.hBase * (0.5 + 0.85 * I) * (0.35 + 0.65 * env)
-          * (0.9 + 0.2 * Math.sin(clock * f.wobF + f.wob));
-        var w = h * (0.52 + 0.1 * Math.sin(f.wob + clock * 3));
-        /* tongue direction: outward, leaning with the circulation and
-           the sway, always pulled a little upward — fire rises */
-        var sway = Math.sin(clock * f.wobF * 0.7 + f.wob) * 0.22;
-        var dx = pt.nx + pt.tx * (0.55 + sway);
-        var dy = pt.ny + pt.ty * (0.55 + sway) - 0.38;
-        var bx = pt.x + pt.nx * (-1.5 + env * 2.5);    /* base hugs the rim */
-        var by = pt.y + pt.ny * (-1.5 + env * 2.5);
-        fctx.save();
-        fctx.translate(bx, by);
-        fctx.rotate(Math.atan2(dx, -dy));
-        fctx.globalAlpha = Math.min(1, (0.35 + 0.65 * env) * (0.45 + 0.4 * I));
-        fctx.drawImage(flameSprite, -w / 2, -h, w, h);
-        fctx.restore();
+      /* flame tongues: slices of the real-flame sheet, additively drawn.
+         Each tongue straddles the rim — 45% of its height licks outward
+         into the band, the rest overlaps the book's edge — so the fire
+         reads as burning ON the border and can never wander the screen. */
+      if (sheetReady) {
+        for (var i = flames.length - 1; i >= 0; i--) {
+          var f = flames[i];
+          f.age += dt;
+          if (f.age >= f.ttl) { flames.splice(i, 1); continue; }
+          f.s += (0.95 + 0.75 * blaze) * f.speed * dt;   /* the stream circulates */
+          perimPoint(f.s, fw, fh);
+          var I = localIntensity(f.s, clock);
+          var ageN = f.age / f.ttl;
+          var env = Math.sin(Math.PI * ageN);            /* born small, die small */
+          var pulse = 0.93 + 0.10 * Math.sin(clock * 7 + f.phase);
+          var h = f.hBase * (0.55 + 0.6 * I) * (0.35 + 0.65 * env) * pulse;
+          if (h > 46) h = 46;
+          if (h < 4) continue;
+          var T = TONGUES[f.tongue];
+          var w = h * (T.w / T.h) * (0.92 + 0.10 * Math.sin(clock * 5.3 + f.phase2));
+          /* tongue direction: outward, leaning with the circulation and
+             a gentle sway, pulled a little upward — fire rises */
+          var sway = Math.sin(clock * 2.2 + f.phase) * 0.07;
+          var dx = pt.nx + pt.tx * (0.55 + Math.sin(clock * 3.1 + f.phase) * 0.18);
+          var dy = pt.ny + pt.ty * (0.55 + Math.sin(clock * 3.1 + f.phase) * 0.18) - 0.2;
+          fctx.save();
+          fctx.translate(pt.x, pt.y);
+          fctx.rotate(Math.atan2(dx, -dy) + sway);
+          if (f.flip) fctx.scale(-1, 1);
+          fctx.globalAlpha = Math.min(1, (0.3 + 0.7 * env) * (0.5 + 0.38 * I));
+          fctx.drawImage(sheet, T.x, T.y, T.w, T.h, -w / 2, -h * 0.45, w, h);
+          fctx.restore();
+        }
+      } else {
+        flames.length = 0;
       }
 
       /* sparks */
       for (var j = sparks.length - 1; j >= 0; j--) {
         var s2 = sparks[j];
         s2.life += dt;
-        if (s2.life >= s2.ttl) { sparks.splice(j, 1); continue; }
-        s2.sway += 0.05 * dt;
-        s2.x += (s2.vx + Math.sin(s2.sway) * 0.18) * dt;
+        s2.x += s2.vx * dt;
         s2.y += s2.vy * dt;
-        s2.vy -= 0.0035 * dt; /* heat rises: gentle upward acceleration */
+        var ddx = s2.x - s2.ox, ddy = s2.y - s2.oy;
+        if (s2.life >= s2.ttl || ddx * ddx + ddy * ddy > 1444) {  /* 38px leash */
+          sparks.splice(j, 1); continue;
+        }
         var fade = 1 - s2.life / s2.ttl;
         fctx.beginPath();
         fctx.fillStyle = 'rgba(' + s2.color + ',' + (0.85 * fade).toFixed(3) + ')';

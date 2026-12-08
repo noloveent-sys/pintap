@@ -1,10 +1,11 @@
 /* Put It In Tha Air Magazine — flip viewer
    v3: rich 3D stage backdrop (backdrop.jpg — black-and-gold luxury stage:
    light rays, smoke, gold dust, red neon floor lines) with the gold
-   wordmark treatment kept faint on top, and a living stream of real
-   flames circulating the open book's frame — a blaze that breathes,
-   dips, and periodically ignites around the rim (canvas, from app.js),
-   over the v2 energy rim and heat glow. */
+   wordmark treatment kept faint on top, and a living stream of
+   photorealistic flames (slices of a real-flame sheet, drawn additively
+   from app.js) circulating the open book's border — pinned tight to the
+   magazine's own rim, a blaze that breathes, dips, and periodically
+   ignites around the frame, over the v2 energy rim and heat glow. */
 
 :root {
   --gold: #d4af37;
@@ -197,8 +198,9 @@ body {
                      gold and red-orange heat that continuously travels
                      around the frame (only the border ring is painted,
                      via a mask) — the heat base the flames sit on
-     .frame-flames — a canvas of living flames circulating the rim,
-                     with sparks (driven from app.js; the canvas never
+     .frame-flames — a canvas of photorealistic flames circulating the
+                     book's own rim on a tight band, with short-leash
+                     sparks (driven from app.js; the canvas never
                      starts under reduced motion)   */
 
 @property --rim-angle {
@@ -262,7 +264,9 @@ body {
 
 .frame-flames {
   position: absolute;
-  inset: -56px; /* overhang: room for the flames to lick outward off the rim */
+  /* left/top/width/height are set from app.js on every resize: the canvas
+     is pinned to the magazine's own box plus an 18px band, so the flames
+     hug the book's border and can never wander the screen. */
   pointer-events: none;
   z-index: 4;
 }
