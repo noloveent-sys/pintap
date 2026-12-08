@@ -1,8 +1,10 @@
 /* Put It In Tha Air Magazine — flip viewer
-   v2: rich 3D stage backdrop (backdrop.jpg — black-and-gold luxury stage:
+   v3: rich 3D stage backdrop (backdrop.jpg — black-and-gold luxury stage:
    light rays, smoke, gold dust, red neon floor lines) with the gold
-   wordmark treatment kept faint on top, plus an animated "sizzling"
-   energy border living around the open book's frame. */
+   wordmark treatment kept faint on top, and a living stream of real
+   flames circulating the open book's frame — a blaze that breathes,
+   dips, and periodically ignites around the rim (canvas, from app.js),
+   over the v2 energy rim and heat glow. */
 
 :root {
   --gold: #d4af37;
@@ -187,15 +189,17 @@ body {
   padding: 8px 12px 2px;
 }
 
-/* ---------- The sizzling frame ----------
+/* ---------- The burning frame ----------
    The frame wraps the book. Three layers, all pointer-events: none so
    clicks always reach the pages and arrows:
      .frame-glow   — a soft pulsing halo of heat light behind the book
-     .frame-rim    — the living energy edge: a conic gradient of gold and
-                     red-orange heat that continuously travels around the
-                     frame (only the border ring is painted, via a mask)
-     .frame-embers — a canvas of ember sparks drifting up off the rim
-                     (driven from app.js; off under reduced motion)   */
+     .frame-rim    — the energy edge under the fire: a conic gradient of
+                     gold and red-orange heat that continuously travels
+                     around the frame (only the border ring is painted,
+                     via a mask) — the heat base the flames sit on
+     .frame-flames — a canvas of living flames circulating the rim,
+                     with sparks (driven from app.js; the canvas never
+                     starts under reduced motion)   */
 
 @property --rim-angle {
   syntax: '<angle>';
@@ -256,9 +260,9 @@ body {
   to { --rim-angle: 360deg; }
 }
 
-.frame-embers {
+.frame-flames {
   position: absolute;
-  inset: -26px; /* overhang so sparks can drift a little past the frame */
+  inset: -56px; /* overhang: room for the flames to lick outward off the rim */
   pointer-events: none;
   z-index: 4;
 }
