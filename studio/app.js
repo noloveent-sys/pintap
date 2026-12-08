@@ -114,12 +114,13 @@ function toEmbedUrl(url) {
   try {
     var u = new URL(url);
     var host = u.hostname.replace(/^www\./, '');
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
+    if (host === 'youtube.com' || host === 'm.youtube.com' || /\.youtube\.com$/.test(host)) {
       var v = u.searchParams.get('v');
       if (v) return 'https://www.youtube.com/embed/' + v;
       var parts = u.pathname.split('/').filter(Boolean);
       if (parts[0] === 'embed' && parts[1]) return url;
       if (parts[0] === 'shorts' && parts[1]) return 'https://www.youtube.com/embed/' + parts[1];
+      if (parts[0] === 'live' && parts[1]) return 'https://www.youtube.com/embed/' + parts[1];
     }
     if (host === 'youtu.be') {
       var id = u.pathname.split('/').filter(Boolean)[0];
@@ -161,8 +162,12 @@ function applyZoom() {
 }
 
 function renderPage() {
-  if (viewMode === 'book') renderSpread();
-  else renderSinglePage();
+  /* Clear the hidden view's surface too. If the single-page surface kept
+     its old boxes while Book view is up, id lookups (text formatting, the
+     Enhance panel) would find the hidden stale copy first and paint it
+     instead of the box the user is actually looking at. */
+  if (viewMode === 'book') { pageEl.innerHTML = ''; renderSpread(); }
+  else { spreadEl.innerHTML = ''; renderSinglePage(); }
   $('page-bg').value = currentPage().bg || '#ffffff';
   renderPageList();
   refreshFormatRow();
@@ -374,6 +379,11 @@ function attachElEvents(node, el, pageIndex) {
     var startX = ev.clientX, startY = ev.clientY;
     var orig = { x: el.x, y: el.y, w: el.w, h: el.h };
     ev.preventDefault();
+    /* Keep the gesture's events flowing to this box even if the pointer
+       leaves the window mid-drag, so the drag ends cleanly. */
+    if (ev.pointerId !== undefined && node.setPointerCapture) {
+      try { node.setPointerCapture(ev.pointerId); } catch (e) { /* not critical */ }
+    }
 
     function onMove(e2) {
       var dx = (e2.clientX - startX) / zoom;
@@ -397,9 +407,15 @@ function attachElEvents(node, el, pageIndex) {
     function onUp() {
       document.removeEventListener('pointermove', onMove);
       document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
     }
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
+    /* A cancelled gesture (the browser taking the touch over for
+       scrolling, a call coming in, ...) must end the drag too —
+       otherwise the box keeps following the pointer with no button
+       held, which feels broken and janky on touch screens. */
+    document.addEventListener('pointercancel', onUp);
   });
 
   /* Double-click: edit text, pick a picture, or unlock a video player. */
@@ -420,8 +436,17 @@ function attachElEvents(node, el, pageIndex) {
   /* Save typed text when editing ends. */
   node.addEventListener('blur', function () {
     if (node.getAttribute('contenteditable') === 'true') {
-      el.text = node.innerText;
+      el.text = (node.innerText !== undefined && node.innerText !== null)
+        ? node.innerText : node.textContent;
       node.removeAttribute('contenteditable');
+      /* Typing can swallow the resize handle (it lives inside the box and
+         Select All + type replaces it) — put it back so the box can be
+         resized again straight away. */
+      if (!node.querySelector('.resize-handle')) {
+        var handle = document.createElement('div');
+        handle.className = 'resize-handle';
+        node.appendChild(handle);
+      }
     }
   }, true);
   node.addEventListener('keydown', function (ev) {
@@ -665,9 +690,24 @@ function paintEnhTarget() {
   }
 }
 
+/* Put a picture that was being preview-edited back to its saved look —
+   used when the selection moves away mid-edit, so the un-applied preview
+   does not stay painted on the page. */
+function restoreEnhPaint(id) {
+  var prev = findEl(id);
+  if (!prev || prev.type !== 'image') return;
+  var node = scalerEl.querySelector('[data-id="' + id + '"]');
+  if (!node) return;
+  var img = node.querySelector('img');
+  if (!img) return;
+  img.src = prev.src;
+  img.style.filter = '';
+}
+
 function refreshEnhancePanel() {
   var el = selectedEl();
   var show = !!(el && el.type === 'image' && el.src);
+  if (enhForId && (!show || enhForId !== el.id)) restoreEnhPaint(enhForId);
   $('enhance-row').style.display = show ? 'flex' : 'none';
   if (!show) { enhForId = null; enhEditing = false; enhHoldOriginal = false; return; }
   if (enhForId !== el.id) {
@@ -969,7 +1009,10 @@ function deletePage(i) {
   if (issue.pages.length <= 1) { setStatus('An issue needs at least one page.'); return; }
   if (!confirm('Delete page ' + (i + 1) + '?')) return;
   issue.pages.splice(i, 1);
-  if (currentPageIndex >= issue.pages.length) currentPageIndex = issue.pages.length - 1;
+  /* Keep the same page current: deleting a page before it shifts it down
+     one slot; deleting the current page (or the tail) clamps into range. */
+  if (i < currentPageIndex) currentPageIndex--;
+  else if (currentPageIndex >= issue.pages.length) currentPageIndex = issue.pages.length - 1;
   selectedId = null;
   renderPage();
 }
@@ -1013,13 +1056,17 @@ function snapshot() {
 
 $('btn-save').addEventListener('click', function () {
   var data = snapshot();
-  var names = savedIndex();
-  if (names.indexOf(issue.name) < 0) {
-    names.push(issue.name);
-    localStorage.setItem(LS_INDEX, JSON.stringify(names));
-  }
   try {
+    /* Write the issue itself first, then the index — and keep every
+       storage write inside the try, so a full browser storage reports a
+       clean failure instead of throwing or leaving the saved list
+       pointing at an issue that was never stored. */
     localStorage.setItem(LS_PREFIX + issue.name, data);
+    var names = savedIndex();
+    if (names.indexOf(issue.name) < 0) {
+      names.push(issue.name);
+      localStorage.setItem(LS_INDEX, JSON.stringify(names));
+    }
     refreshSavedList();
     $('saved-list').value = issue.name;
     setStatus('Saved "' + issue.name + '" in this browser.');
@@ -1033,6 +1080,15 @@ function loadIssueData(data) {
     setStatus('That file does not look like a saved issue.');
     return;
   }
+  /* Normalise as issues are loaded: older files (and hand-edited ones)
+     may have pages with no background or no element list. Fill the gaps
+     instead of letting the editor die on a missing piece. */
+  data.pages.forEach(function (p) {
+    if (!p || typeof p !== 'object') return;
+    if (!Array.isArray(p.elements)) p.elements = [];
+    if (!p.bg) p.bg = '#ffffff';
+    if (!p.id) p.id = uid();
+  });
   issue = data;
   $('issue-name').value = issue.name || 'Untitled Issue';
   currentPageIndex = 0;

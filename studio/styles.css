@@ -146,6 +146,10 @@ html, body {
 .el {
   position: absolute;
   cursor: move;
+  /* Drags are ours, not the browser's: without this, a touch drag on a
+     tablet gets taken over as a page scroll mid-gesture, which makes
+     boxes stutter, stick and jump — the "janky" feel. */
+  touch-action: none;
 }
 .el.selected { outline: 2px solid #4da3ff; outline-offset: 0; }
 .el-text {
@@ -183,8 +187,9 @@ html, body {
 }
 .resize-handle {
   position: absolute;
-  right: -8px; bottom: -8px;
-  width: 16px; height: 16px;
+  right: -11px; bottom: -11px;
+  width: 22px; height: 22px;   /* big enough to grab with a fingertip */
+  touch-action: none;
   background: #4da3ff;
   border: 2px solid #fff;
   border-radius: 4px;
